@@ -984,6 +984,13 @@
 						<p class="mt-2 text-sm text-gray-500">
 							{{ __("Paid: {0}", [formatCurrency(uiStore.lastPaidAmount)]) }}
 						</p>
+						<!-- PRRO (ua_prro): the change to hand over and the fiscal result of the sale -->
+						<UaPrroSaleStatus
+							:block="uiStore.lastUaPrro"
+							:currency="shiftStore.profileCurrency"
+							:retrying="uaPrroRetrying"
+							@retry="handleUaPrroRetry"
+						/>
 					</div>
 				</template>
 				<template #actions>
@@ -1121,6 +1128,7 @@ import UnsettledCheckoutBanner from "@/components/sale/UnsettledCheckoutBanner.v
 import { checkoutGuardName, checkoutTabGuard, currentUserId } from "@/utils/checkoutTabGuard";
 import PaymentDialog from "@/components/sale/PaymentDialog.vue";
 import ProductManagement from "@/components/sale/ProductManagement.vue";
+import UaPrroSaleStatus from "@/components/sale/UaPrroSaleStatus.vue";
 import PromotionManagement from "@/components/sale/PromotionManagement.vue";
 import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import ExpenseDialog from "@/components/sale/ExpenseDialog.vue";
@@ -1159,6 +1167,7 @@ import {
 	describeUaPrro,
 	fiscalizeAgain,
 	getUaPrroBlock,
+	mergeRetriedBlock,
 } from "@/utils/uaPrro";
 
 import { useCustomerSearchStore } from "@/stores/customerSearch";
@@ -2167,6 +2176,35 @@ function showUaPrroStatus(result) {
 	}
 }
 
+// PRRO: "Fiscalize again" inside the sale-complete dialog; the answer replaces the block in place.
+const uaPrroRetrying = ref(false);
+async function handleUaPrroRetry() {
+	const previous = uiStore.lastUaPrro;
+	if (!previous || uaPrroRetrying.value) return;
+	uaPrroRetrying.value = true;
+	try {
+		const fresh = await fiscalizeAgain(call, previous.sales_invoice);
+		uiStore.lastUaPrro = mergeRetriedBlock(previous, fresh);
+	} finally {
+		uaPrroRetrying.value = false;
+	}
+}
+
+// PRRO: a sale that is still not fiscalized when the dialog is closed is not forgotten silently.
+watch(
+	() => uiStore.showSuccessDialog,
+	(open) => {
+		const block = uiStore.lastUaPrro;
+		if (!open && block && !block.ok) {
+			showWarning(
+				__("The sale {0} is not fiscalized: use Fiscalize on the invoice.", [
+					block.sales_invoice,
+				])
+			);
+		}
+	}
+);
+
 async function handleErrorRetry() {
 	const retryAction = uiStore.errorRetryAction;
 	const retryData = uiStore.errorRetryActionData;
@@ -2430,6 +2468,16 @@ async function processPayment(paymentData) {
 				// Reset cart hash after successful payment
 				previousCartHash = "";
 
+				// PRRO: the answer of the submit carries the fiscal result (the server fiscalizes before it answers).
+				// Where upstream shows the success dialog (no auto print) the dialog shows it at once, before the stock
+				// refresh below; where upstream only prints and shows a toast, the status is shown as toasts / the error
+				// dialog after the print (showUaPrroStatus).
+				const uaPrroBlock = getUaPrroBlock(result);
+				const autoPrint = shiftStore.autoPrintEnabled || posSettingsStore.silentPrint;
+				if (uaPrroBlock && !autoPrint) {
+					uiStore.showSuccess(invoiceName, invoiceTotal, paidAmount, uaPrroBlock);
+				}
+
 				// Delete draft after successful submission
 				if (draftIdToDelete) {
 					draftsStore.deleteDraft(draftIdToDelete);
@@ -2450,7 +2498,7 @@ async function processPayment(paymentData) {
 				// (it has its own 10 s limit and handles its own errors).
 				stockStore.refresh(soldItemCodes, shiftStore.profileWarehouse);
 
-				if (shiftStore.autoPrintEnabled || posSettingsStore.silentPrint) {
+				if (autoPrint) {
 					try {
 						await handlePrintInvoice(
 							{ name: invoiceName },
@@ -2464,13 +2512,12 @@ async function processPayment(paymentData) {
 						log.error("Auto-print error:", error);
 						showWarning(__("Invoice {0} created but print failed", [invoiceName]));
 					}
-				} else {
+					// PRRO: the change and the fiscal status of the sale (an error stays in the error dialog).
+					if (uaPrroBlock) showUaPrroStatus(result);
+				} else if (!uaPrroBlock) {
 					uiStore.showSuccess(invoiceName, invoiceTotal, paidAmount);
 					showSuccess(__("Invoice {0} created successfully", [invoiceName]));
 				}
-
-				// PRRO: the receipt was sent after the submit; a failure is not an error of the call.
-				showUaPrroStatus(result);
 			}
 		}
 	} catch (error) {

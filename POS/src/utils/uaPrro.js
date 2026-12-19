@@ -187,6 +187,27 @@ export function setUaPrroConfig(profile, block) {
 	profileConfig.value = next
 }
 
+/** Does the server fiscalize the sales of this profile (`ua_prro` block of the profile data)? Reactive. */
+export function hasUaPrro(profile) {
+	return Boolean(profileConfig.value[profile])
+}
+
+/**
+ * Whether the X-report dialog is open. The button lives in the header menu, which unmounts on a click; the dialog is
+ * mounted outside it, so both share this flag.
+ */
+export const xReportOpen = ref(false)
+
+/** The URL of the print of the X-report of a PRRO shift (the Print Format of `ua_prro`). */
+export function xReportPrintUrl(shift) {
+	const params = new URLSearchParams({
+		doctype: "PRRO Shift",
+		name: shift,
+		format: "PRRO X-Report",
+	})
+	return `/printview?${params}`
+}
+
 /** The cash rounding step ("0.10" | "0.50") of an automatic profile, or null. Reactive. */
 export function getUaPrroCashStep(profile) {
 	return profileConfig.value[profile]?.cashStep || null

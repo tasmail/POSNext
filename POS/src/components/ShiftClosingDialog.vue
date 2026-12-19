@@ -1115,7 +1115,6 @@
 					@click="closeDialog"
 					:disabled="submitResource.loading"
 					class="order-2 sm:order-1"
-					data-testid="shift-close-done"
 				>
 					{{ showSuccessReport ? __("Back to the cash screen") : __("Cancel") }}
 				</Button>
@@ -1142,7 +1141,6 @@
 					<div
 						v-if="eodPrintFailed"
 						class="text-xs md:text-sm text-amber-600 font-medium text-center sm:text-end"
-						data-testid="eod-print-failed"
 					>
 						{{ __("The report did not print. You can print it later.") }}
 					</div>
@@ -1163,7 +1161,6 @@
 						v-if="eodPrintFailed"
 						variant="subtle"
 						@click="showEodReport"
-						data-testid="eod-show-report"
 					>
 						{{ __("Show report") }}
 					</Button>

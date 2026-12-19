@@ -87,18 +87,19 @@ describe("ShiftClosingDialog after a failed EOD print", () => {
 		await wrapper.setProps({ modelValue: true })
 		await flushPromises()
 
-		const closeButton = wrapper
-			.findAllComponents({ name: "Button" })
-			.find((b) => b.text() === "Close Shift")
+		const button = (text) =>
+			wrapper
+				.findAllComponents({ name: "Button" })
+				.find((b) => b.text() === text)
+		const closeButton = button("Close Shift")
 		await closeButton.trigger("click")
 		await flushPromises()
 
 		expect(submit).toHaveBeenCalled()
 		expect(wrapper.emitted("shift-closed")).toBeUndefined()
-		expect(wrapper.get('[data-testid="shift-close-done"]').text()).toBe(
-			"Back to the cash screen",
-		)
-		expect(wrapper.get('[data-testid="eod-print-failed"]').text()).toBe(
+		const backButton = button("Back to the cash screen")
+		expect(backButton.exists()).toBe(true)
+		expect(wrapper.text()).toContain(
 			"The report did not print. You can print it later.",
 		)
 		expect(showWarning).toHaveBeenCalledWith(
@@ -106,13 +107,13 @@ describe("ShiftClosingDialog after a failed EOD print", () => {
 		)
 
 		const open = vi.spyOn(window, "open").mockReturnValue(null)
-		await wrapper.get('[data-testid="eod-show-report"]').trigger("click")
+		await button("Show report").trigger("click")
 		expect(open).toHaveBeenCalledWith(
 			"/printview?doctype=POS+Closing+Shift&name=POS-CLO-1&format=POS+Next+EOD+Report",
 			"_blank",
 		)
 
-		await wrapper.get('[data-testid="shift-close-done"]').trigger("click")
+		await backButton.trigger("click")
 		expect(wrapper.emitted("shift-closed")).toHaveLength(1)
 		expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([false])
 	})

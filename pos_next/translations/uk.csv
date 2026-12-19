@@ -1525,3 +1525,7 @@
 "Test receipt, not sent to the tax service","Тестовий чек, до податкової не передається",""
 "The sale {0} is not fiscalized: use Fiscalize on the invoice.","Продаж {0} не фіскалізовано: скористайтеся «Фіскалізувати» в рахунку.",""
 "Take {0} (cash total)","Прийміть {0} (сума готівкою)",""
+"Back to the cash screen","Повернутися до каси",""
+"The report did not print. You can print it later.","Звіт не надруковано. Його можна надрукувати пізніше.",""
+"Show report","Показати звіт",""
+"Print EOD Report","Надрукувати звіт за зміну",""

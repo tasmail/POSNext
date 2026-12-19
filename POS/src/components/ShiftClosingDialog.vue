@@ -1111,12 +1111,13 @@
 			>
 				<!-- Left side - Cancel/Close button -->
 				<Button
-					variant="subtle"
+					:variant="showSuccessReport ? 'solid' : 'subtle'"
 					@click="closeDialog"
 					:disabled="submitResource.loading"
 					class="order-2 sm:order-1"
+					data-testid="shift-close-done"
 				>
-					{{ showSuccessReport ? __("Close") : __("Cancel") }}
+					{{ showSuccessReport ? __("Back to the cash screen") : __("Cancel") }}
 				</Button>
 
 				<div
@@ -1141,8 +1142,9 @@
 					<div
 						v-if="eodPrintFailed"
 						class="text-xs md:text-sm text-amber-600 font-medium text-center sm:text-end"
+						data-testid="eod-print-failed"
 					>
-						{{ __("EOD report pending print") }}
+						{{ __("The report did not print. You can print it later.") }}
 					</div>
 
 					<!-- Submit/Close button (only shown in entry mode) -->
@@ -1159,8 +1161,16 @@
 
 					<Button
 						v-if="eodPrintFailed"
-						variant="solid"
-						theme="blue"
+						variant="subtle"
+						@click="showEodReport"
+						data-testid="eod-show-report"
+					>
+						{{ __("Show report") }}
+					</Button>
+
+					<Button
+						v-if="eodPrintFailed"
+						variant="subtle"
 						@click="retryEodPrint"
 						:loading="retryPrintLoading"
 					>
@@ -1181,7 +1191,7 @@ import { useFormatters } from "../composables/useFormatters";
 import { useToast } from "../composables/useToast";
 import { usePOSSettingsStore } from "../stores/posSettings";
 import { usePOSShiftStore } from "../stores/posShift";
-import { printEODReport } from "../utils/printEod";
+import { eodReportUrl, printEODReport } from "../utils/printEod";
 import TranslatedHTML from "./common/TranslatedHTML.vue";
 
 const props = defineProps({
@@ -1343,7 +1353,7 @@ async function submitClosing() {
 				eodPrintFailed.value = null;
 			} catch (err) {
 				console.warn("[eod] print failed", err);
-				showWarning(__("EOD report did not print. Use the Reprint button to retry."));
+				showWarning(__("The report did not print. You can print it later."));
 				eodPrintFailed.value = { closingShiftName };
 				showSuccessReport.value = true;
 				return;
@@ -1366,6 +1376,11 @@ async function submitClosing() {
 		console.error("Error submitting closing shift:", error);
 		errorMessage.value = "Failed to close shift. Please verify all amounts and try again.";
 	}
+}
+
+function showEodReport() {
+	const closingShiftName = eodPrintFailed.value?.closingShiftName;
+	if (closingShiftName) window.open(eodReportUrl(closingShiftName), "_blank");
 }
 
 async function retryEodPrint() {

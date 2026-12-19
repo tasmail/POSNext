@@ -257,7 +257,7 @@
 						<span>{{ __("Close Shift") }}</span>
 					</button>
 					<!-- PRRO (ua_prro): the X-report of the open fiscal shift -->
-					<UaPrroXReport v-if="canAccessShiftActions" :pos-profile="shiftStore.profileName" />
+					<UaPrroXReportButton v-if="canAccessShiftActions" :pos-profile="shiftStore.profileName" />
 				</template>
 			</POSHeader>
 
@@ -577,6 +577,9 @@
 				v-model="uiStore.showOpenShiftDialog"
 				@shift-opened="handleShiftOpened"
 			/>
+
+			<!-- PRRO (ua_prro): the X-report dialog, opened from the header menu -->
+			<UaPrroXReport :pos-profile="shiftStore.profileName" />
 
 			<!-- Shift Closing Dialog -->
 			<ShiftClosingDialog
@@ -1132,6 +1135,7 @@ import PaymentDialog from "@/components/sale/PaymentDialog.vue";
 import ProductManagement from "@/components/sale/ProductManagement.vue";
 import UaPrroSaleStatus from "@/components/sale/UaPrroSaleStatus.vue";
 import UaPrroXReport from "@/components/sale/UaPrroXReport.vue";
+import UaPrroXReportButton from "@/components/sale/UaPrroXReportButton.vue";
 import PromotionManagement from "@/components/sale/PromotionManagement.vue";
 import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import ExpenseDialog from "@/components/sale/ExpenseDialog.vue";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { defineComponent, h } from "vue"
+import { defineComponent, h, ref } from "vue"
 
 const translate = (text, args = []) =>
 	text.replace(/\{(\d+)\}/g, (_m, i) => String(args[Number(i)]))
@@ -31,29 +31,61 @@ vi.mock("frappe-ui", () => ({
 	}),
 }))
 
-const { setUaPrroConfig, xReportPrintUrl } = await import("@/utils/uaPrro")
+const { setUaPrroConfig, xReportOpen, xReportPrintUrl } = await import("@/utils/uaPrro")
 const { default: UaPrroXReport } = await import("./UaPrroXReport.vue")
-const mountButton = (profile) =>
-	mount(UaPrroXReport, { props: { posProfile: profile }, global: { mocks: { __: translate } } })
+const { default: UaPrroXReportButton } = await import("./UaPrroXReportButton.vue")
+
+// The cash screen as the header menu has it: the button inside a menu that unmounts on any click (UserMenu: `v-if`
+// and `isOpen = false`), the dialog mounted outside it.
+const Screen = defineComponent({
+	props: { profile: String },
+	setup(props) {
+		const menuOpen = ref(true)
+		return () =>
+			h("div", [
+				menuOpen.value
+					? h("div", { "data-testid": "menu", onClick: () => (menuOpen.value = false) }, [
+							h(UaPrroXReportButton, { posProfile: props.profile }),
+						])
+					: null,
+				h(UaPrroXReport, { posProfile: props.profile }),
+			])
+	},
+})
+const mountScreen = (profile) =>
+	mount(Screen, { props: { profile }, global: { mocks: { __: translate } } })
 
 describe("X-report button of the cash screen", () => {
-	it("is hidden for a profile without ua_prro", () => {
-		setUaPrroConfig("Plain", null)
-		expect(mountButton("Plain").find('[data-testid="ua-prro-x-report"]').exists()).toBe(false)
+	beforeEach(() => {
+		xReportOpen.value = false
+		call.mockReset()
 	})
 
-	it("is shown for an automatic profile and shows the figures of the own shift", async () => {
+	it("is hidden for a profile without ua_prro", () => {
+		setUaPrroConfig("Plain", null)
+		expect(mountScreen("Plain").find('[data-testid="ua-prro-x-report"]').exists()).toBe(false)
+	})
+
+	it("opens the dialog with the figures of the own shift after the menu has closed", async () => {
 		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10" })
 		call.mockResolvedValue({
 			shift: "PRRO-SHIFT-1",
 			moment: "19.12.2026 10:00:00",
-			fiscal: { sales: "112.40", sales_count: 2, returns: "12.40", returns_count: 1, service_input: "0.00", service_output: "0.00" },
+			fiscal: {
+				sales: "112.40",
+				sales_count: 2,
+				returns: "12.40",
+				returns_count: 1,
+				service_input: "0.00",
+				service_output: "0.00",
+			},
 			cash: "100.00",
 			message: "Not a fiscal document",
 		})
-		const wrapper = mountButton("Shop")
+		const wrapper = mountScreen("Shop")
 		await wrapper.find('[data-testid="ua-prro-x-report"]').trigger("click")
-		await new Promise((resolve) => setTimeout(resolve))
+		await flushPromises()
+		expect(wrapper.find('[data-testid="menu"]').exists()).toBe(false)
 		expect(call).toHaveBeenCalledWith("ua_prro.prro.api.x_report_for_me", { pos_profile: "Shop" })
 		const figures = wrapper.find('[data-testid="ua-prro-x-report-figures"]').text()
 		expect(figures).toContain("Sales (2)")

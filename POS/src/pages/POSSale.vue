@@ -209,6 +209,8 @@
 						</svg>
 						<span>{{ __("Close Shift") }}</span>
 					</button>
+					<!-- PRRO (ua_prro): the X-report of the open fiscal shift -->
+					<UaPrroXReport v-if="canAccessShiftActions" :pos-profile="shiftStore.profileName" />
 				</template>
 			</POSHeader>
 
@@ -1029,6 +1031,7 @@ import OffersDialog from "@/components/sale/OffersDialog.vue";
 import OfflineInvoicesDialog from "@/components/sale/OfflineInvoicesDialog.vue";
 import PaymentDialog from "@/components/sale/PaymentDialog.vue";
 import UaPrroSaleStatus from "@/components/sale/UaPrroSaleStatus.vue";
+import UaPrroXReport from "@/components/sale/UaPrroXReport.vue";
 import PromotionManagement from "@/components/sale/PromotionManagement.vue";
 import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import WarehouseAvailabilityDialog from "@/components/sale/WarehouseAvailabilityDialog.vue";

@@ -56,6 +56,7 @@ declare module 'vue' {
     TranslatedHTML: typeof import('./src/components/common/TranslatedHTML.vue')['default']
     UaPrroSaleStatus: typeof import('./src/components/sale/UaPrroSaleStatus.vue')['default']
     UaPrroXReport: typeof import('./src/components/sale/UaPrroXReport.vue')['default']
+    UaPrroXReportButton: typeof import('./src/components/sale/UaPrroXReportButton.vue')['default']
     UserMenu: typeof import('./src/components/common/UserMenu.vue')['default']
     WarehouseAvailabilityDialog: typeof import('./src/components/sale/WarehouseAvailabilityDialog.vue')['default']
   }

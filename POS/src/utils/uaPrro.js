@@ -277,3 +277,13 @@ export function uaPrroRefundHint(profile, returnTotal, refundPayments, methods) 
 	const rounded = roundCash(returnTotal, step)
 	return rounded === roundCash(returnTotal, null) ? null : rounded
 }
+
+/** The URL of the print of a Z-report (a PRRO Document, the Print Format of `ua_prro`). */
+export function zReportPrintUrl(document) {
+	const params = new URLSearchParams({
+		doctype: "PRRO Document",
+		name: document,
+		format: "PRRO Z-Report",
+	})
+	return `/printview?${params}`
+}

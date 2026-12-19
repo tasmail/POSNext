@@ -2,6 +2,7 @@
 	<Dialog v-model="open" :options="{ title: __('Close POS Shift'), size: '4xl' }">
 		<template #body-content>
 			<div class="flex flex-col gap-3 md:gap-6">
+				<UaPrroZReport v-if="uaPrroShift" :block="uaPrroShift" />
 				<div v-if="closingDataResource.loading" class="text-center py-8 md:py-12">
 					<div
 						class="inline-block animate-spin rounded-full h-12 w-12 md:h-16 md:w-16 border-b-4 border-blue-600"
@@ -988,6 +989,7 @@ import { usePOSSettingsStore } from "../stores/posSettings";
 import { usePOSShiftStore } from "../stores/posShift";
 import { eodReportUrl, printEODReport } from "../utils/printEod";
 import TranslatedHTML from "./common/TranslatedHTML.vue";
+import UaPrroZReport from "./sale/UaPrroZReport.vue";
 
 const props = defineProps({
 	modelValue: {
@@ -1025,6 +1027,8 @@ const errorMessage = ref(""); // User-friendly error message
 const eodPrintFailed = ref(null);
 const retryPrintLoading = ref(false);
 const showIdleWarning = ref(false);
+// PRRO (ua_prro): the fiscal shift closed with this one and its Z-report, shown in the done state.
+const uaPrroShift = ref(null);
 let _idleWarningTimer = null;
 
 // Watch dialog open state
@@ -1142,6 +1146,7 @@ async function submitClosing() {
 		// Submit to server
 		const result = await submitResource.submit({ closing_shift: closingData.value });
 		const closingShiftName = result?.name ?? submitResource.data?.name;
+		uaPrroShift.value = result?.ua_prro ?? null;
 		if (closingShiftName) {
 			try {
 				await printEODReport(closingShiftName);
@@ -1155,8 +1160,8 @@ async function submitClosing() {
 			}
 		}
 
-		// If hideExpectedAmount is enabled, show success report before closing
-		if (hideExpectedAmount.value) {
+		// If hideExpectedAmount is enabled, or a Z-report is to be shown, show success report before closing
+		if (hideExpectedAmount.value || uaPrroShift.value) {
 			showSuccessReport.value = true;
 			// Auto-expand invoice details in success report
 			if (invoiceCount.value > 0 && invoiceCount.value <= 10) {
@@ -1208,6 +1213,7 @@ function closeDialog() {
 	showSuccessReport.value = false; // Reset report view
 	errorMessage.value = ""; // Clear error messages
 	eodPrintFailed.value = null;
+	uaPrroShift.value = null;
 }
 
 // UI State Computed Properties

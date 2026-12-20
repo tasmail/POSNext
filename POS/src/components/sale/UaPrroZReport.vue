@@ -8,7 +8,7 @@
 		data-testid="ua-prro-z-report"
 	>
 		<div class="font-semibold">{{ __("Z-report") }}</div>
-		<p :class="block.ok ? 'text-green-800' : 'text-red-800'" class="whitespace-pre-line">
+		<p :class="block.ok ? 'text-green-800' : 'text-red-800'" class="whitespace-pre-line break-words">
 			{{ block.message }}
 		</p>
 		<template v-if="z">

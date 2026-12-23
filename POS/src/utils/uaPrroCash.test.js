@@ -19,6 +19,8 @@ const {
 	getUaPrroCashStep,
 	mergeRetriedBlock,
 	isCashMode,
+	needsReturnSupervisor,
+	returnSupervisorArgs,
 	roundCash,
 	uaPrroRefundHint,
 	setUaPrroConfig,
@@ -121,6 +123,28 @@ describe("the cash modes of the profile", () => {
 		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10" })
 		expect(getUaPrroCashModes("Shop")).toBeNull()
 		expect(getUaPrroCashModes("Never Seen")).toBeNull()
+	})
+})
+
+describe("the shift supervisor of a return", () => {
+	it("is asked for only when the server says so", () => {
+		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10", return_supervisor: true })
+		expect(needsReturnSupervisor("Shop")).toBe(true)
+		expect(returnSupervisorArgs("Shop", " boss@example.com ", "pw")).toEqual({
+			supervisor: "boss@example.com",
+			supervisor_password: "pw",
+		})
+		for (const block of [
+			{ auto: true, cash_step: "0.10", return_supervisor: false },
+			{ auto: true, cash_step: "0.10" },
+			{ auto: true, cash_step: "0.10", return_supervisor: "yes" },
+			undefined,
+		]) {
+			setUaPrroConfig("Shop", block)
+			expect(needsReturnSupervisor("Shop")).toBe(false)
+			expect(returnSupervisorArgs("Shop", "boss@example.com", "pw")).toEqual({})
+		}
+		expect(needsReturnSupervisor("Never Seen")).toBe(false)
 	})
 })
 

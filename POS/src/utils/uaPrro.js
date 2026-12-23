@@ -12,7 +12,8 @@
  * by the app, POS Next shows the exact total)
  *
  *
- * Profile data: `get_pos_profile_data` answers with `ua_prro: { auto: true, cash_step: "0.10" | "0.50", cash_modes: [...] }` for a
+ * Profile data: `get_pos_profile_data` answers with `ua_prro: { auto: true, cash_step: "0.10" | "0.50", cash_modes: [...],
+ * return_supervisor: bool }` for a
  * profile with automatic fiscalization (and with nothing for any other profile). The payment dialog uses it to show the
  * cash total as the app rounds it (see roundCash) and the change computed from it before the sale is completed.
  *
@@ -180,7 +181,12 @@ export function setUaPrroConfig(profile, block) {
 		const modes = Array.isArray(block.cash_modes)
 			? block.cash_modes.filter((mode) => typeof mode === "string")
 			: null
-		next[profile] = { auto: true, cashStep: block.cash_step, cashModes: modes }
+		next[profile] = {
+			auto: true,
+			cashStep: block.cash_step,
+			cashModes: modes,
+			returnSupervisor: block.return_supervisor === true,
+		}
 	} else {
 		delete next[profile]
 	}
@@ -206,6 +212,23 @@ export function xReportPrintUrl(shift) {
 		format: "PRRO X-Report",
 	})
 	return `/printview?${params}`
+}
+
+/**
+ * Does a return of this session user need the shift supervisor (`return_supervisor` of the profile data)? The server
+ * refuses a cashier's return without the supervisor's login and password; a PRRO Manager returns without them.
+ */
+export function needsReturnSupervisor(profile) {
+	return Boolean(profileConfig.value[profile]?.returnSupervisor)
+}
+
+/**
+ * The arguments of `submit_invoice` that authorise a return: the shift supervisor's login and password when the server
+ * asks for them, else none. The server checks them (as its login does) and remembers the supervisor for that call only.
+ */
+export function returnSupervisorArgs(profile, login, password) {
+	if (!needsReturnSupervisor(profile)) return {}
+	return { supervisor: (login || "").trim(), supervisor_password: password || "" }
 }
 
 /** Does the server fiscalize the sales of any profile of this session? */

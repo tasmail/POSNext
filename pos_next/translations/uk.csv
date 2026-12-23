@@ -1564,3 +1564,7 @@
 "Shift closed successfully - Review the final reconciliation below","Зміну успішно закрито. Перегляньте підсумкову звірку нижче",""
 "EOD report printed successfully","Звіт за зміну надруковано",""
 "EOD report did not print. Please check QZ Tray and retry.","Звіт за зміну не надруковано. Перевірте QZ Tray і спробуйте ще раз.",""
+"Shift supervisor's authorisation","Дозвіл старшого зміни",""
+"A return needs the shift supervisor: the supervisor enters the login and password.","Повернення потребує дозволу старшого зміни: старший зміни вводить свій логін і пароль.",""
+"Supervisor login","Логін старшого зміни",""
+"Supervisor password","Пароль старшого зміни",""

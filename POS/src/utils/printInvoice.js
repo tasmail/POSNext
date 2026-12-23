@@ -4,6 +4,7 @@ import { getOfflineReceiptPayload } from "@/utils/offline/offlineReceiptCache";
 import { getOfflineInvoiceByOfflineId } from "@/utils/offline/sync";
 import { offlineWorker } from "@/utils/offline/workerClient";
 import { printHTML as qzPrintHTML } from "@/utils/qzTray";
+import { fiscalReceiptPrint, isFiscalReceiptFormat, usesUaPrro } from "@/utils/uaPrro";
 
 const log = logger.create("PrintInvoice");
 
@@ -397,12 +398,17 @@ export async function printInvoice(invoiceData, printFormat = null, letterhead =
 			);
 		}
 
-		const doctype = invoiceData.doctype || "Sales Invoice";
-		const format = printFormat || DEFAULT_PRINT_FORMAT;
+		// A fiscalized sale prints its fiscal receipt (ua_prro, see utils/uaPrro.js); any other invoice as before.
+		const fiscal = fiscalReceiptPrint(invoiceData, printFormat);
+		const doctype = fiscal?.doctype || invoiceData.doctype || "Sales Invoice";
+		const format =
+			fiscal?.format ||
+			(isFiscalReceiptFormat(printFormat) ? null : printFormat) ||
+			DEFAULT_PRINT_FORMAT;
 
 		const params = new URLSearchParams({
 			doctype,
-			name: invoiceData.name,
+			name: fiscal?.name || invoiceData.name,
 			format,
 			no_letterhead: letterhead ? 0 : 1,
 			_lang: "en",
@@ -496,6 +502,16 @@ export async function silentPrintInvoice(invoiceName, printFormat = null) {
 		);
 	}
 	const format = printFormat || DEFAULT_PRINT_FORMAT;
+
+	// A fiscalized sale prints its fiscal receipt (ua_prro, see utils/uaPrro.js).
+	if (usesUaPrro()) {
+		const invoice = await call("pos_next.api.invoices.get_invoice", { invoice_name: invoiceName });
+		const fiscal = fiscalReceiptPrint(invoice, printFormat);
+		if (fiscal) {
+			await silentPrintDoc(fiscal.doctype, fiscal.name, fiscal.format);
+			return true;
+		}
+	}
 
 	await silentPrintDoc("Sales Invoice", invoiceName, format);
 	log.info(`Silent print sent for ${invoiceName}`);

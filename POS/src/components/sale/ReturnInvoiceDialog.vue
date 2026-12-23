@@ -1072,6 +1072,34 @@
 						class="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
 					></textarea>
 				</div>
+
+				<!-- PRRO (ua_prro): a cashier's return needs the shift supervisor's login and password -->
+				<div
+					v-if="selectedItems.length > 0 && uaPrroSupervisor"
+					class="flex flex-col gap-2"
+					data-testid="ua-prro-return-supervisor"
+				>
+					<label class="block text-sm font-medium text-gray-700 text-start">
+						{{ __("Shift supervisor's authorisation") }}
+					</label>
+					<p class="text-xs text-gray-500">
+						{{ __("A return needs the shift supervisor: the supervisor enters the login and password.") }}
+					</p>
+					<input
+						v-model="supervisorLogin"
+						type="text"
+						autocomplete="off"
+						:placeholder="__('Supervisor login')"
+						class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+					/>
+					<input
+						v-model="supervisorPassword"
+						type="password"
+						autocomplete="new-password"
+						:placeholder="__('Supervisor password')"
+						class="w-full px-4 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
 			</div>
 		</template>
 		<template #actions>
@@ -1207,7 +1235,12 @@ import { isAuthorizationError } from "@/utils/authorizationError";
 import { useOfflineStatus } from "@/composables/useOfflineStatus";
 import { useToast } from "@/composables/useToast";
 import { getPaymentIcon } from "@/utils/payment";
-import { getUaPrroCashStep, uaPrroRefundHint } from "@/utils/uaPrro";
+import {
+	getUaPrroCashStep,
+	needsReturnSupervisor,
+	returnSupervisorArgs,
+	uaPrroRefundHint,
+} from "@/utils/uaPrro";
 import {
 	DEFAULT_CURRENCY,
 	DEFAULT_LOCALE,
@@ -1531,6 +1564,8 @@ const createReturnResource = createResource({
 		return {
 			invoice: JSON.stringify(invoiceData),
 			data: JSON.stringify({ client_request_id: requestId }),
+			// PRRO (ua_prro): the shift supervisor's login and password when the server asks for them.
+			...returnSupervisorArgs(props.posProfile, supervisorLogin.value, supervisorPassword.value),
 		};
 	},
 	auto: false,
@@ -1714,9 +1749,15 @@ const uaPrroRefundCash = computed(() => {
 	);
 });
 
+// PRRO (ua_prro): a cashier's return is authorised by the shift supervisor (the server checks it).
+const supervisorLogin = ref("");
+const supervisorPassword = ref("");
+const uaPrroSupervisor = computed(() => needsReturnSupervisor(props.posProfile));
+
 const canCreateReturn = computed(() => {
 	const hasSelectedItems = selectedItems.value.length > 0;
 	if (!hasSelectedItems || !hasOpenShift.value) return false;
+	if (uaPrroSupervisor.value && !(supervisorLogin.value.trim() && supervisorPassword.value)) return false;
 	// Credit sale returns and "add to customer credit" returns don't need payment validation
 	if (isOriginalCreditSale.value || addToCustomerCredit.value) return true;
 
@@ -2147,6 +2188,8 @@ async function handleCreateReturn() {
 	} finally {
 		isSubmitting.value = false;
 		authorizationToken.value = null;
+		// The password is entered again for every return.
+		supervisorPassword.value = "";
 	}
 }
 
@@ -2190,6 +2233,9 @@ function resetForm() {
 
 	// Reset customer credit option
 	addToCustomerCredit.value = false;
+
+	supervisorLogin.value = "";
+	supervisorPassword.value = "";
 }
 
 // Date formatter instance (reused for performance)

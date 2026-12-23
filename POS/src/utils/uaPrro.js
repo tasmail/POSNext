@@ -208,6 +208,33 @@ export function xReportPrintUrl(shift) {
 	return `/printview?${params}`
 }
 
+/** Does the server fiscalize the sales of any profile of this session? */
+export function usesUaPrro() {
+	return Object.keys(profileConfig.value).length > 0
+}
+
+// The receipt Print Formats of ua_prro (DocType PRRO Document); the first is the default paper width.
+const FISCAL_RECEIPT_FORMATS = ["PRRO Receipt 80mm", "PRRO Receipt 58mm"]
+
+/** Is a Print Format one of the fiscal receipt formats (it prints a PRRO Document, not a Sales Invoice)? */
+export function isFiscalReceiptFormat(format) {
+	return FISCAL_RECEIPT_FORMATS.includes(format)
+}
+
+/**
+ * The print of the fiscal receipt of an invoice that ua_prro registered (the fields the app adds to the Sales Invoice:
+ * `ua_prro_status` Accepted and `ua_prro_document`): { doctype, name, format }, or null for any other invoice, which
+ * prints as before. A POS Profile print format that is a fiscal receipt format chooses the paper width.
+ */
+export function fiscalReceiptPrint(invoice, profileFormat) {
+	if (invoice?.ua_prro_status !== "Accepted" || !invoice.ua_prro_document) return null
+	return {
+		doctype: "PRRO Document",
+		name: invoice.ua_prro_document,
+		format: isFiscalReceiptFormat(profileFormat) ? profileFormat : FISCAL_RECEIPT_FORMATS[0],
+	}
+}
+
 /** The cash rounding step ("0.10" | "0.50") of an automatic profile, or null. Reactive. */
 export function getUaPrroCashStep(profile) {
 	return profileConfig.value[profile]?.cashStep || null

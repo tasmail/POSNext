@@ -399,6 +399,12 @@ export async function printInvoice(invoiceData, printFormat = null, letterhead =
 		}
 
 		// A fiscalized sale prints its fiscal receipt (ua_prro, see utils/uaPrro.js); any other invoice as before.
+		// A list row (invoice history) lacks the fiscal fields: read the invoice.
+		if (usesUaPrro() && !("ua_prro_status" in invoiceData)) {
+			invoiceData = await call("pos_next.api.invoices.get_invoice", {
+				invoice_name: invoiceData.name,
+			});
+		}
 		const fiscal = fiscalReceiptPrint(invoiceData, printFormat);
 		const doctype = fiscal?.doctype || invoiceData.doctype || "Sales Invoice";
 		const format =

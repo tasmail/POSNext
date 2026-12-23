@@ -55,6 +55,17 @@ describe("printInvoice with ua_prro", () => {
 		expect(params.get("format")).toBe("POS Next Receipt")
 	})
 
+	it("reads a history row without the fiscal fields before printing", async () => {
+		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10" })
+		call.mockResolvedValue(fiscalized)
+		const open = vi.spyOn(window, "open").mockReturnValue({})
+		await printInvoice({ name: "SINV-1", items: [{}] })
+		expect(call).toHaveBeenCalledWith("pos_next.api.invoices.get_invoice", { invoice_name: "SINV-1" })
+		const params = openedUrl(open)
+		expect(params.get("doctype")).toBe("PRRO Document")
+		expect(params.get("name")).toBe("PRRO-DOC-1")
+	})
+
 	it("silent print sends the fiscal receipt for an automatic profile", async () => {
 		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10" })
 		call.mockImplementation(async (method) =>

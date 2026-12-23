@@ -8,6 +8,7 @@ Run via::
 	bench --site <site> run-tests --module pos_next.pos_next.doctype.pos_closing_shift.test_pos_closing_shift
 """
 
+import csv
 import json
 import os
 import re
@@ -512,3 +513,14 @@ class TestEodReportPrintFormat(unittest.TestCase):
 
 		self.assertTrue(read)
 		self.assertLessEqual(read, fields)
+
+	def test_every_label_has_a_ukrainian_row(self):
+		path = os.path.join(POS_NEXT, "print_format", "pos_next_eod_report", "pos_next_eod_report.json")
+		with open(path) as f:
+			html = json.load(f)["html"]
+		labels = set(re.findall(r'_\("([^"]+)"\)', html))
+		with open(os.path.join(os.path.dirname(POS_NEXT), "translations", "uk.csv"), encoding="utf-8") as f:
+			keys = {row[0] for row in csv.reader(f) if row}
+
+		self.assertGreater(len(labels), 20)
+		self.assertEqual(labels - keys, set())

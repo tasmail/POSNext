@@ -557,16 +557,15 @@ def _read_committed(query):
 	Used only after the original invoice row is locked, so no other return of it can commit while
 	this runs. The connection takes no locks and holds none of this request's transaction.
 	"""
-	import pymysql
-
 	sql, params = query.walk()  # frappe's query builder: the statement and its bound values
-	connection = pymysql.connect(
-		**frappe.db.get_connection_settings(), cursorclass=pymysql.cursors.DictCursor, autocommit=True
-	)
+	# Frappe's own driver (PyMySQL on v15, mysqlclient on v16): the settings fit only the driver they are for
+	connection = frappe.db.create_connection()
 	try:
+		connection.autocommit(True)
 		with connection.cursor() as cursor:
 			cursor.execute(sql, params)
-			return [frappe._dict(row) for row in cursor.fetchall()]
+			columns = [column[0] for column in cursor.description]
+			return [frappe._dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 	finally:
 		connection.close()
 
@@ -712,6 +711,11 @@ def _save_draft(data: dict):
 			invoice_doc.update(data)
 		else:
 			invoice_doc = frappe.get_doc(data)
+
+		# ERPNext 16 has its own Sales Invoice field `coupon_code`, a Link to its Coupon Code. The cart's
+		# coupon is a POS Coupon (checked below from `data`): as a value of that link the save refuses it.
+		if data.get("coupon_code") and invoice_doc.meta.has_field("coupon_code"):
+			invoice_doc.coupon_code = None
 
 		timer.mark("build_doc")
 
@@ -951,8 +955,9 @@ def _save_draft(data: dict):
 				# check_coupon_code returns its msg already translated
 				frappe.throw((coupon_result or {}).get("msg") or _("Invalid coupon code"))
 
-			# Store coupon code on invoice for tracking
-			invoice_doc.coupon_code = coupon_code
+			# Store coupon code on invoice for tracking (not in ERPNext 16's own link field, see above)
+			if not invoice_doc.meta.has_field("coupon_code"):
+				invoice_doc.coupon_code = coupon_code
 
 		timer.mark("coupon_check")
 

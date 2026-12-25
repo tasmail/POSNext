@@ -172,7 +172,9 @@ class TestReturnsAndPricingRules(_UpdateBase):
 
 class TestEndpoint(_UpdateBase):
 	def test_post_only_with_frappe_checking_the_argument(self):
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[invoices.update_invoice], ["POST"])
+		self.assertEqual(
+			list(frappe.allowed_http_methods_for_whitelisted_func[invoices.update_invoice]), ["POST"]
+		)
 		with self.assertRaises(frappe.exceptions.FrappeTypeError):
 			frappe.call(invoices.update_invoice, data=[1, 2])
 		draft = frappe.call(invoices.update_invoice, data=json.dumps(self._data()))

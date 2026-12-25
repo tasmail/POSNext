@@ -11,8 +11,49 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 POS_SRC = APP_ROOT / "POS" / "src"
 AR_CSV = APP_ROOT / "pos_next" / "translations" / "ar.csv"
 
-# Keys intentionally left untranslated (dynamic or shown as-is)
-ALLOWLIST = set()
+# Keys intentionally left untranslated (dynamic or shown as-is). The texts of the fork (the shift close and
+# the Ukrainian PRRO integration) have a Ukrainian row in uk.csv and no Arabic one.
+ALLOWLIST = {
+	"Back to the cash screen",
+	"Count your cash and enter actual amounts below",
+	"Enter the actual counted amounts for each payment method",
+	"Overage",
+	"Shift closed successfully - Review the final reconciliation below",
+	"Shortage",
+	"Show report",
+	"The report did not print. You can print it later.",
+	"Cash total (rounded to {0})",
+	"Take {0} (cash total)",
+	"Shift supervisor's authorisation",
+	"A return needs the shift supervisor: the supervisor enters the login and password.",
+	"Cash to hand back (rounded to {0})",
+	"Supervisor login",
+	"Supervisor password",
+	"Change to hand over",
+	"No change",
+	"Receipt total {0}",
+	"Test receipt",
+	"Cash in the register",
+	"X-report",
+	"Fiscal number",
+	"Print Z-report",
+	"Returns ({0})",
+	"Sales ({0})",
+	"Service deposit",
+	"Service withdrawal",
+	"Test receipt, not sent to the tax service",
+	"Z-report",
+	"Fiscalize again",
+	"The sale {0} is not fiscalized: use Fiscalize on the invoice.",
+	"Change to hand over: {0} (the payment screen says {1}). Receipt total {2}",
+	"Change to hand over: {0}. Receipt total {1}",
+	"Fiscal receipt not registered",
+	"Fiscal receipt registered",
+	"Press Fiscalize again, or fiscalize the invoice later from its form.",
+	"The fiscal server did not register the receipt.",
+	"The outcome is not known: ask a PRRO manager to check the document before anything is repeated.",
+	"The sale {0} is saved.",
+}
 
 COMMENTS = re.compile(r"/\*.*?\*/|^\s*//.*?$|<!--.*?-->", re.S | re.M)
 STRING = r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')"""

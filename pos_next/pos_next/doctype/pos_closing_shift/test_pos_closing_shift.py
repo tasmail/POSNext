@@ -486,9 +486,7 @@ class TestProcessInvoice(unittest.TestCase):
 			payments=[frappe._dict(mode_of_payment="Готівка", amount=200)],
 		)
 		payments = [frappe._dict(mode_of_payment="Готівка", opening_amount=0, expected_amount=0)]
-		summary = dict.fromkeys(
-			("grand_total", "net_total", "total_quantity", "sales_total", "sales_count"), 0
-		)
+		summary = _empty_summary()
 
 		txn = pcs._process_invoice(invoice, "sales_invoice", "UAH", "Готівка", payments, [], summary)
 

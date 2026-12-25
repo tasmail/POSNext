@@ -13,9 +13,10 @@ vi.mock("@/utils/qzTray", () => ({ printHTML: (...args) => qzPrint(...args) }))
 vi.mock("@/utils/offline/offlineReceiptCache", () => ({ getOfflineReceiptPayload: vi.fn() }))
 vi.mock("@/utils/offline/sync", () => ({ getOfflineInvoiceByOfflineId: vi.fn() }))
 vi.mock("@/utils/offline/workerClient", () => ({ offlineWorker: {} }))
+vi.mock("@/stores/posSettings", () => ({ usePOSSettingsStore: () => ({ settings: {} }) }))
 vi.mock("@/utils/errorHandler", () => ({ parseError: (e) => ({ message: String(e) }) }))
 
-const { printInvoice, silentPrintInvoice } = await import("./printInvoice")
+const { printInvoice, printInvoiceByName, silentPrintInvoice } = await import("./printInvoice")
 const { setUaPrroConfig } = await import("./uaPrro")
 
 const fiscalized = {
@@ -61,6 +62,16 @@ describe("printInvoice with ua_prro", () => {
 		const open = vi.spyOn(window, "open").mockReturnValue({})
 		await printInvoice({ name: "SINV-1", items: [{}] })
 		expect(call).toHaveBeenCalledWith("pos_next.api.invoices.get_invoice", { invoice_name: "SINV-1" })
+		const params = openedUrl(open)
+		expect(params.get("doctype")).toBe("PRRO Document")
+		expect(params.get("name")).toBe("PRRO-DOC-1")
+	})
+
+	it("prints by name the fiscal receipt even when the print format is known", async () => {
+		setUaPrroConfig("Shop", { auto: true, cash_step: "0.10" })
+		call.mockResolvedValue(fiscalized)
+		const open = vi.spyOn(window, "open").mockReturnValue({})
+		await printInvoiceByName("SINV-1", "POS Next Receipt")
 		const params = openedUrl(open)
 		expect(params.get("doctype")).toBe("PRRO Document")
 		expect(params.get("name")).toBe("PRRO-DOC-1")

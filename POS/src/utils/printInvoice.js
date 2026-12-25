@@ -512,8 +512,13 @@ export async function printInvoiceByName(invoiceName, printFormat = null, letter
 	}
 	// The caller already knows the print format (the loaded POS Profile): the receipt needs no
 	// invoice fetch and no profile fetch. If the browser blocks the window, fall through to the
-	// fetched document, which the fallback receipt needs.
-	if (printFormat && openPrintView("Sales Invoice", invoiceName, printFormat, letterhead)) {
+	// fetched document, which the fallback receipt needs. With ua_prro the invoice is fetched: a
+	// fiscalized sale prints its fiscal receipt (see printInvoice).
+	if (
+		printFormat &&
+		!usesUaPrro() &&
+		openPrintView("Sales Invoice", invoiceName, printFormat, letterhead)
+	) {
 		return true;
 	}
 	const invoiceDoc = await call("pos_next.api.invoices.get_invoice", {

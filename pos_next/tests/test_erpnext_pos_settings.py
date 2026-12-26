@@ -8,7 +8,9 @@ from frappe.tests import IntegrationTestCase
 class TestErpnextReadsItsPosSettings(IntegrationTestCase):
 	def test_the_invoice_type_of_erpnext_is_readable(self):
 		frappe.db.set_single_value("POS Settings", "invoice_type", "Sales Invoice")
-		self.assertEqual(frappe.db.get_single_value("POS Settings", "invoice_type", cache=False), "Sales Invoice")
+		self.assertEqual(
+			frappe.db.get_single_value("POS Settings", "invoice_type", cache=False), "Sales Invoice"
+		)
 
 	def test_a_pos_invoice_follows_the_invoice_type(self):
 		frappe.db.set_single_value("POS Settings", "invoice_type", "POS Invoice")

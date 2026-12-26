@@ -72,7 +72,7 @@
 							<label
 								class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
 							>
-								{{ __("PIN") }}
+								{{ __("PIN", null, "POS") }}
 							</label>
 							<input
 								ref="pinInput"

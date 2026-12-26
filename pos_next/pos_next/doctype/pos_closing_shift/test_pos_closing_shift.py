@@ -8,7 +8,6 @@ Run via::
 	bench --site <site> run-tests --module pos_next.pos_next.doctype.pos_closing_shift.test_pos_closing_shift
 """
 
-import csv
 import json
 import os
 import re
@@ -26,6 +25,7 @@ from pos_next.pos_next.doctype.pos_closing_shift.pos_closing_shift import (
 	_process_invoice,
 	make_closing_shift_from_opening,
 )
+from pos_next.test_uk_translations import standard_uk_keys, uk_csv_keys
 
 POS_NEXT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -512,13 +512,21 @@ class TestEodReportPrintFormat(unittest.TestCase):
 		self.assertTrue(read)
 		self.assertLessEqual(read, fields)
 
-	def test_every_label_has_a_ukrainian_row(self):
+	def test_every_label_has_a_ukrainian_translation(self):
 		path = os.path.join(POS_NEXT, "print_format", "pos_next_eod_report", "pos_next_eod_report.json")
 		with open(path) as f:
 			html = json.load(f)["html"]
 		labels = set(re.findall(r'_\("([^"]+)"\)', html))
-		with open(os.path.join(os.path.dirname(POS_NEXT), "translations", "uk.csv"), encoding="utf-8") as f:
-			keys = {row[0] for row in csv.reader(f) if row}
 
 		self.assertGreater(len(labels), 20)
-		self.assertEqual(labels - keys, set())
+		self.assertEqual(labels - uk_csv_keys() - standard_uk_keys(), set())
+
+	def test_every_text_of_the_closing_dialog_has_a_ukrainian_translation(self):
+		path = os.path.join(
+			os.path.dirname(os.path.dirname(POS_NEXT)), "POS", "src", "components", "ShiftClosingDialog.vue"
+		)
+		with open(path, encoding="utf-8") as f:
+			texts = set(re.findall(r'__\(\s*"((?:[^"\\]|\\.)*)"', f.read()))
+
+		self.assertGreater(len(texts), 20)
+		self.assertEqual(texts - uk_csv_keys() - standard_uk_keys(), set())

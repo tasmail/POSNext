@@ -130,6 +130,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site run-tests --module pos_next.test_ar_translations
+          bench --site test_site run-tests --module pos_next.test_uk_translations
           bench --site test_site run-tests --module pos_next.api.test_localization
         env:
           TYPE: server

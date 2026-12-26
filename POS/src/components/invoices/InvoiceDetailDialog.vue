@@ -369,7 +369,7 @@
 					<!-- Summary -->
 					<div>
 						<h4 class="text-sm font-semibold text-gray-700 mb-3 text-start">
-							{{ __("Summary") }}
+							{{ __("Summary", null, "POS") }}
 						</h4>
 						<div
 							class="flex flex-col gap-2 bg-gray-50 p-4 rounded-lg border border-gray-200"

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // The closing dialog shows its texts through the translation function and labels a difference of any payment
-// mode without calling it cash; every text of the dialog has a Ukrainian row.
-import { readFileSync } from "node:fs"
+// mode without calling it cash (test_pos_closing_shift checks that every text has a Ukrainian translation).
 import { flushPromises, mount } from "@vue/test-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
@@ -66,18 +65,5 @@ describe("ShiftClosingDialog texts", () => {
 		expect(text).toContain("«Count your cash and enter actual amounts below»")
 		expect(text).toContain("«Shortage»")
 		expect(text).not.toContain("Cash Short")
-	})
-
-	it("has a Ukrainian row for every text of the dialog", () => {
-		const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8")
-		const source = read("./ShiftClosingDialog.vue")
-		const keys = new Set(
-			read("../../../pos_next/translations/uk.csv")
-				.split("\n")
-				.map((line) => line.match(/^"((?:[^"]|"")*)"/)?.[1]?.replaceAll('""', '"')),
-		)
-		const texts = [...source.matchAll(/__\(\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1])
-		expect(texts.length).toBeGreaterThan(20)
-		expect(texts.filter((text) => !keys.has(text))).toEqual([])
 	})
 })

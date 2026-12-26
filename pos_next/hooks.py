@@ -103,6 +103,8 @@ fixtures = [
 
 # before_install = "pos_next.install.before_install"
 after_install = "pos_next.install.after_install"
+# after the fixtures of the install: the Custom DocPerm fixture would replace the standard permissions
+after_sync = "pos_next.install.keep_standard_permissions"
 after_migrate = "pos_next.install.after_migrate"
 
 # Uninstallation

@@ -48,6 +48,8 @@ def after_migrate():
 		# during pre/post-model-sync.
 		reclaim_pos_settings_doctype(quiet=True)
 
+		keep_standard_permissions()
+
 		# Setup default print format
 		setup_default_print_format(quiet=True)
 
@@ -61,6 +63,37 @@ def after_migrate():
 		frappe.log_error(title="POS Next Migration Error", message=frappe.get_traceback())
 		log_message(f"POS Next: Migration error - {e!s}", level="error")
 		raise
+
+
+POS_ROLES = ("POSNext Cashier", "Nexus POS Manager")
+
+
+def keep_standard_permissions():
+	"""Give back the standard permissions of the DocTypes the Custom DocPerm fixture touches.
+
+	Frappe reads the Custom DocPerm rows of a DocType INSTEAD of its standard ones as soon as one exists.
+	The fixture holds rows of the two POS roles only, so on a site where nobody had customized, say,
+	Sales Invoice, the fixture left it to those two roles and every standard role lost it. Frappe's own
+	way to add a permission copies the standard rows first (``frappe.permissions.setup_custom_perms``);
+	this does the same after the fixture. A DocType that has a custom row of any other role is left as it
+	is: its permissions were customized on purpose, or the standard rows are already there.
+
+	Runs after the fixtures of an install (``after_sync``) and of every migrate, so it also repairs a
+	site where the fixture has already replaced the permissions.
+	"""
+	touched = frappe.get_all(
+		"Custom DocPerm", filters={"role": ("in", POS_ROLES)}, pluck="parent", distinct=True
+	)
+	for doctype in touched:
+		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": ("not in", POS_ROLES)}):
+			continue
+		for standard in frappe.get_all("DocPerm", filters={"parent": doctype}, fields="*"):
+			if standard.role in POS_ROLES:
+				continue
+			custom = frappe.new_doc("Custom DocPerm")
+			custom.update(standard)
+			custom.insert(ignore_permissions=True)
+		frappe.clear_cache(doctype=doctype)
 
 
 def setup_default_print_format(quiet=False):

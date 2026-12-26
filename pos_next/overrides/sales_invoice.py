@@ -200,11 +200,14 @@ class CustomSalesInvoice(SalesInvoice):
 		accounts (like wallet accounts).
 		"""
 		if cint(self.is_pos):
-			skip_change_gl_entries = not _get_post_change_gl_entries_setting()
+			# As ERPNext: the change comes off ONE payment row of the change account, and when the
+			# setting posts the change, or no row has that account, it is posted as entries of its own
+			change_payment = self._payment_to_net_change_from()
 
 			for payment_mode in self.payments:
-				if skip_change_gl_entries and payment_mode.account == self.account_for_change_amount:
-					payment_mode.base_amount -= flt(self.change_amount)
+				base_amount = flt(payment_mode.base_amount)
+				if payment_mode is change_payment:
+					base_amount -= flt(self.base_change_amount)
 
 				against_voucher = self.name
 				if self.is_return and self.return_against and not self.update_outstanding_for_self:
@@ -212,7 +215,7 @@ class CustomSalesInvoice(SalesInvoice):
 
 				# Gate and post on base_amount (company currency) only — never fall
 				# back to amount (transaction currency) for credit/debit GL fields.
-				if not flt(payment_mode.base_amount):
+				if not base_amount:
 					continue
 
 				# Credit customer receivable (payment received against the invoice)
@@ -223,8 +226,8 @@ class CustomSalesInvoice(SalesInvoice):
 							"party_type": "Customer",
 							"party": self.customer,
 							"against": payment_mode.account,
-							"credit": payment_mode.base_amount,
-							"credit_in_account_currency": payment_mode.base_amount
+							"credit": base_amount,
+							"credit_in_account_currency": base_amount
 							if self.party_account_currency == self.company_currency
 							else payment_mode.amount,
 							"credit_in_transaction_currency": payment_mode.amount,
@@ -250,8 +253,8 @@ class CustomSalesInvoice(SalesInvoice):
 							"party_type": party_type,
 							"party": party,
 							"against": self.customer,
-							"debit": payment_mode.base_amount,
-							"debit_in_account_currency": payment_mode.base_amount
+							"debit": base_amount,
+							"debit_in_account_currency": base_amount
 							if payment_mode_account_currency == self.company_currency
 							else payment_mode.amount,
 							"debit_in_transaction_currency": payment_mode.amount,
@@ -262,11 +265,20 @@ class CustomSalesInvoice(SalesInvoice):
 					)
 				)
 
-			if not skip_change_gl_entries:
+			if not change_payment:
 				if hasattr(self, "get_gle_for_change_amount"):
 					gl_entries.extend(self.get_gle_for_change_amount())
 				else:
 					self.make_gle_for_change_amount(gl_entries)
+
+	def _payment_to_net_change_from(self):
+		"""ERPNext's ``get_payment_to_net_change_from`` with the setting read where this app can read it."""
+		if _get_post_change_gl_entries_setting():
+			return None
+		return next(
+			(payment for payment in self.payments if payment.account == self.account_for_change_amount),
+			None,
+		)
 
 	def _validate_pos_payment_accounts(self):
 		"""Payment modes must not post to the same account as debit_to."""

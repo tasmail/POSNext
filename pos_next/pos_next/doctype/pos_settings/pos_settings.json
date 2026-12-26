@@ -78,8 +78,7 @@
   "session_lock_timeout",
   "barcode_tab",
   "barcode_rules",
-  "invoice_type",
-  "post_change_gl_entries"
+  "invoice_type"
  ],
  "fields": [
   {
@@ -585,16 +584,6 @@
    "fieldtype": "Data",
    "hidden": 1,
    "label": "Invoice Type",
-   "no_copy": 1,
-   "read_only": 1
-  },
-  {
-   "default": "0",
-   "description": "ERPNext 16 reads this value of its own single POS Settings, which this DocType replaces. Not a setting of the profile.",
-   "fieldname": "post_change_gl_entries",
-   "fieldtype": "Check",
-   "hidden": 1,
-   "label": "Post Change GL Entries",
    "no_copy": 1,
    "read_only": 1
   }

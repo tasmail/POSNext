@@ -557,16 +557,15 @@ def _read_committed(query):
 	Used only after the original invoice row is locked, so no other return of it can commit while
 	this runs. The connection takes no locks and holds none of this request's transaction.
 	"""
-	import pymysql
-
 	sql, params = query.walk()  # frappe's query builder: the statement and its bound values
-	connection = pymysql.connect(
-		**frappe.db.get_connection_settings(), cursorclass=pymysql.cursors.DictCursor, autocommit=True
-	)
+	# Frappe's own driver (PyMySQL on v15, mysqlclient on v16): the settings fit only the driver they are for
+	connection = frappe.db.create_connection()
 	try:
+		connection.autocommit(True)
 		with connection.cursor() as cursor:
 			cursor.execute(sql, params)
-			return [frappe._dict(row) for row in cursor.fetchall()]
+			columns = [column[0] for column in cursor.description]
+			return [frappe._dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 	finally:
 		connection.close()
 
@@ -712,6 +711,13 @@ def _save_draft(data: dict):
 			invoice_doc.update(data)
 		else:
 			invoice_doc = frappe.get_doc(data)
+
+		# ERPNext 16 has its own Sales Invoice field `coupon_code`, a Link to its Coupon Code. The cart's
+		# coupon is a POS Coupon (checked below from `data`): as a value of that link the save refuses it,
+		# so the sale carries it in `posa_coupon_code`. Only the checked value of this request is kept.
+		if invoice_doc.meta.has_field("coupon_code"):
+			invoice_doc.coupon_code = None
+		invoice_doc.posa_coupon_code = None
 
 		timer.mark("build_doc")
 
@@ -951,8 +957,8 @@ def _save_draft(data: dict):
 				# check_coupon_code returns its msg already translated
 				frappe.throw((coupon_result or {}).get("msg") or _("Invalid coupon code"))
 
-			# Store coupon code on invoice for tracking
-			invoice_doc.coupon_code = coupon_code
+			# Saved with the draft: the submit counts the use from it, and one use per customer reads it
+			invoice_doc.posa_coupon_code = coupon_result["coupon"].coupon_code
 
 		timer.mark("coupon_check")
 
@@ -1665,7 +1671,7 @@ def submit_invoice(invoice: str | dict | None = None, data: str | dict | None = 
 		# Count the coupon use only once the sale is final: counting it earlier used
 		# the coupon up even when the sale then failed, and held the coupon row locked
 		# for the whole save/submit.
-		coupon_code = invoice_doc.get("coupon_code")  # the one validated when the draft was saved
+		coupon_code = invoice_doc.get("posa_coupon_code")  # the one validated when the draft was saved
 		if coupon_code and frappe.db.table_exists("POS Coupon"):
 			try:
 				from pos_next.pos_next.doctype.pos_coupon.pos_coupon import increment_coupon_usage

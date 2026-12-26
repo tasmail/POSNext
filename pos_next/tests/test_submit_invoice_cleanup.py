@@ -180,7 +180,9 @@ class TestBranchFromProfile(_SubmitBase):
 class TestSubmitIsAProperEndpoint(_SubmitBase):
 	def test_it_accepts_post_only(self):
 		self.assertIn(invoices.submit_invoice, frappe.whitelisted)
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[invoices.submit_invoice], ["POST"])
+		self.assertEqual(
+			list(frappe.allowed_http_methods_for_whitelisted_func[invoices.submit_invoice]), ["POST"]
+		)
 
 	def test_frappe_validates_the_argument_types_for_both_calling_forms(self):
 		draft = invoices.update_invoice(json.dumps(self._data()))

@@ -10,6 +10,8 @@ Why this patch exists:
 
 from __future__ import annotations
 
+import inspect
+
 
 def patch_packed_item_keying(packed_item_module):
 	"""Monkey-patch packed item keying to prevent duplicate bundle rows."""
@@ -19,6 +21,11 @@ def patch_packed_item_keying(packed_item_module):
 
 	original_get_indexed = packed_item_module.get_indexed_packed_items_table
 	original_add_row = packed_item_module.add_packed_item_row
+
+	# ERPNext 16 matches the packed rows of a saved document itself (`linked_packed_item`, stale rows) and
+	# calls `add_packed_item_row` with more arguments: the v15 replacement below must not take its place.
+	if "linked_packed_item" in inspect.signature(original_add_row).parameters:
+		return
 
 	def get_indexed_packed_items_table(doc):
 		indexed_table = {}

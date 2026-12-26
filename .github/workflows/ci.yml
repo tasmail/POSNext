@@ -49,13 +49,12 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.14'
 
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 'lts/*'
-          check-latest: true
+          node-version: 24
 
       - name: Cache pip
         uses: actions/cache@v6
@@ -86,19 +85,22 @@ jobs:
       - name: Setup
         run: |
           pip install frappe-bench
-          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" --frappe-branch version-15 ~/frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" --frappe-branch version-16 ~/frappe-bench
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
 
       - name: Install
         working-directory: /home/runner/frappe-bench
         run: |
-          bench get-app erpnext --branch version-15
+          bench get-app erpnext --branch version-16
+          # the test records of ERPNext 16 need the Payment Gateway DocType
+          bench get-app payments --branch version-16
           bench get-app pos_next $GITHUB_WORKSPACE
           bench setup requirements --dev
           uv pip install 'setuptools>=71,<82' --python env/bin/python
           bench new-site --db-root-password root --admin-password admin test_site
           bench --site test_site install-app erpnext
+          bench --site test_site install-app payments
           bench --site test_site install-app pos_next
           bench build
         env:
@@ -108,6 +110,8 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
+          # the setup wizard of ERPNext sets it on a real site; a bare test site of v16 has it off
+          bench --site test_site execute frappe.db.set_single_value --args "['Selling Settings', 'allow_multiple_items', 1]"
           bench --site test_site run-tests --module pos_next.test_promotions
           bench --site test_site run-tests --module pos_next.api.test_credit_linked_returns
         env:
@@ -127,5 +131,16 @@ jobs:
         run: |
           bench --site test_site run-tests --module pos_next.test_ar_translations
           bench --site test_site run-tests --module pos_next.api.test_localization
+        env:
+          TYPE: server
+
+      - name: Run Fork Tests
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site run-tests --module pos_next.pos_next.doctype.pos_closing_shift.test_pos_closing_shift
+          bench --site test_site run-tests --module pos_next.api.test_pos_profile
+          bench --site test_site run-tests --module pos_next.tests.test_erpnext_pos_settings
+          bench --site test_site run-tests --module pos_next.tests.test_change_and_coupon
+          cd apps/pos_next/POS && yarn vitest run
         env:
           TYPE: server

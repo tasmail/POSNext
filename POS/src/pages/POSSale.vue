@@ -256,6 +256,8 @@
 						</svg>
 						<span>{{ __("Close Shift") }}</span>
 					</button>
+					<!-- PRRO (ua_prro): the X-report of the open fiscal shift -->
+					<UaPrroXReportButton v-if="canAccessShiftActions" :pos-profile="shiftStore.profileName" />
 				</template>
 			</POSHeader>
 
@@ -575,6 +577,9 @@
 				v-model="uiStore.showOpenShiftDialog"
 				@shift-opened="handleShiftOpened"
 			/>
+
+			<!-- PRRO (ua_prro): the X-report dialog, opened from the header menu -->
+			<UaPrroXReport :pos-profile="shiftStore.profileName" />
 
 			<!-- Shift Closing Dialog -->
 			<ShiftClosingDialog
@@ -984,6 +989,13 @@
 						<p class="mt-2 text-sm text-gray-500">
 							{{ __("Paid: {0}", [formatCurrency(uiStore.lastPaidAmount)]) }}
 						</p>
+						<!-- PRRO (ua_prro): the change to hand over and the fiscal result of the sale -->
+						<UaPrroSaleStatus
+							:block="uiStore.lastUaPrro"
+							:currency="shiftStore.profileCurrency"
+							:retrying="uaPrroRetrying"
+							@retry="handleUaPrroRetry"
+						/>
 					</div>
 				</template>
 				<template #actions>
@@ -1057,7 +1069,11 @@
 								variant="solid"
 								@click="handleErrorRetry"
 							>
-								{{ __("Try Again") }}
+								{{
+									uiStore.errorRetryAction === UA_PRRO_RETRY_ACTION
+										? __("Fiscalize again")
+										: __("Try Again")
+								}}
 							</Button>
 						</div>
 					</div>
@@ -1117,6 +1133,9 @@ import UnsettledCheckoutBanner from "@/components/sale/UnsettledCheckoutBanner.v
 import { checkoutGuardName, checkoutTabGuard, currentUserId } from "@/utils/checkoutTabGuard";
 import PaymentDialog from "@/components/sale/PaymentDialog.vue";
 import ProductManagement from "@/components/sale/ProductManagement.vue";
+import UaPrroSaleStatus from "@/components/sale/UaPrroSaleStatus.vue";
+import UaPrroXReport from "@/components/sale/UaPrroXReport.vue";
+import UaPrroXReportButton from "@/components/sale/UaPrroXReportButton.vue";
 import PromotionManagement from "@/components/sale/PromotionManagement.vue";
 import ReturnInvoiceDialog from "@/components/sale/ReturnInvoiceDialog.vue";
 import ExpenseDialog from "@/components/sale/ExpenseDialog.vue";
@@ -1150,6 +1169,13 @@ import { Button, Dialog, createResource } from "frappe-ui";
 import { call } from "@/utils/apiWrapper";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useToast } from "@/composables/useToast";
+import {
+	UA_PRRO_RETRY_ACTION,
+	describeUaPrro,
+	fiscalizeAgain,
+	getUaPrroBlock,
+	mergeRetriedBlock,
+} from "@/utils/uaPrro";
 
 import { useCustomerSearchStore } from "@/stores/customerSearch";
 import { useItemSearchStore } from "@/stores/itemSearch";
@@ -1203,7 +1229,7 @@ const {
 } = usePOSEvents();
 
 // Initialize toast
-const { showSuccess, showError, showWarning } = useToast();
+const { showSuccess, showError, showWarning, showInfo } = useToast();
 
 // Initialize logger
 const log = logger.create("POSSale");
@@ -2136,9 +2162,63 @@ async function handleDeleteFailedExpense() {
 	}
 }
 
+// PRRO (ua_prro): the status block of the answer of submit_invoice or of "Fiscalize again" (see utils/uaPrro.js).
+function showUaPrroStatus(result) {
+	const view = describeUaPrro(getUaPrroBlock(result));
+	if (!view) return;
+	if (view.level === "error") {
+		uiStore.showError(
+			view.title,
+			view.message,
+			view.details,
+			view.canRetry ? UA_PRRO_RETRY_ACTION : null,
+			{ invoice: view.invoice }
+		);
+	} else if (view.level === "info") {
+		showInfo(view.message);
+	} else {
+		// The change to hand over first: it differs from the payment screen.
+		if (view.change) showInfo(view.change);
+		showSuccess(view.message);
+	}
+}
+
+// PRRO: "Fiscalize again" inside the sale-complete dialog; the answer replaces the block in place.
+const uaPrroRetrying = ref(false);
+async function handleUaPrroRetry() {
+	const previous = uiStore.lastUaPrro;
+	if (!previous || uaPrroRetrying.value) return;
+	uaPrroRetrying.value = true;
+	try {
+		const fresh = await fiscalizeAgain(call, previous.sales_invoice);
+		uiStore.lastUaPrro = mergeRetriedBlock(previous, fresh);
+	} finally {
+		uaPrroRetrying.value = false;
+	}
+}
+
+// PRRO: a sale that is still not fiscalized when the dialog is closed is not forgotten silently.
+watch(
+	() => uiStore.showSuccessDialog,
+	(open) => {
+		const block = uiStore.lastUaPrro;
+		if (!open && block && !block.ok) {
+			showWarning(
+				__("The sale {0} is not fiscalized: use Fiscalize on the invoice.", [
+					block.sales_invoice,
+				])
+			);
+		}
+	}
+);
+
 async function handleErrorRetry() {
+	const retryAction = uiStore.errorRetryAction;
+	const retryData = uiStore.errorRetryActionData;
 	uiStore.clearError();
-	if (uiStore.errorRetryAction === "payment") {
+	if (retryAction === UA_PRRO_RETRY_ACTION) {
+		showUaPrroStatus({ ua_prro: await fiscalizeAgain(call, retryData?.invoice) });
+	} else if (uiStore.errorRetryAction === "payment") {
 		setTimeout(() => {
 			uiStore.showPaymentDialog = true;
 		}, 300);
@@ -2395,6 +2475,16 @@ async function processPayment(paymentData) {
 				// Reset cart hash after successful payment
 				previousCartHash = "";
 
+				// PRRO: the answer of the submit carries the fiscal result (the server fiscalizes before it answers).
+				// Where upstream shows the success dialog (no auto print) the dialog shows it at once, before the stock
+				// refresh below; where upstream only prints and shows a toast, the status is shown as toasts / the error
+				// dialog after the print (showUaPrroStatus).
+				const uaPrroBlock = getUaPrroBlock(result);
+				const autoPrint = shiftStore.autoPrintEnabled || posSettingsStore.silentPrint;
+				if (uaPrroBlock && !autoPrint) {
+					uiStore.showSuccess(invoiceName, invoiceTotal, paidAmount, uaPrroBlock);
+				}
+
 				// Delete draft after successful submission
 				if (draftIdToDelete) {
 					draftsStore.deleteDraft(draftIdToDelete);
@@ -2415,7 +2505,7 @@ async function processPayment(paymentData) {
 				// (it has its own 10 s limit and handles its own errors).
 				stockStore.refresh(soldItemCodes, shiftStore.profileWarehouse);
 
-				if (shiftStore.autoPrintEnabled || posSettingsStore.silentPrint) {
+				if (autoPrint) {
 					try {
 						await handlePrintInvoice(
 							{ name: invoiceName },
@@ -2429,7 +2519,9 @@ async function processPayment(paymentData) {
 						log.error("Auto-print error:", error);
 						showWarning(__("Invoice {0} created but print failed", [invoiceName]));
 					}
-				} else {
+					// PRRO: the change and the fiscal status of the sale (an error stays in the error dialog).
+					if (uaPrroBlock) showUaPrroStatus(result);
+				} else if (!uaPrroBlock) {
 					uiStore.showSuccess(invoiceName, invoiceTotal, paidAmount);
 					showSuccess(__("Invoice {0} created successfully", [invoiceName]));
 				}
@@ -2720,6 +2812,8 @@ async function handleLoadDraft(draft) {
 function handleReturnCreated(returnInvoice) {
 	// Success message is already shown by ReturnInvoiceDialog
 	log.debug("Return invoice created:", returnInvoice.name);
+	// PRRO: the return receipt was sent after the submit; a failure is not an error of the call.
+	showUaPrroStatus(returnInvoice);
 }
 
 function handleExpenseCreated(expense) {

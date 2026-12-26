@@ -198,9 +198,7 @@ class POSClosingShift(Document):
 			if currency:
 				row["currencies"][currency] += flt(amount)
 
-		cash_mode_of_payment = (
-			frappe.db.get_value("POS Profile", self.pos_profile, "posa_cash_mode_of_payment") or "Cash"
-		)
+		cash_mode_of_payment = _get_cash_mode_of_payment(self.pos_profile)
 
 		for row in self.get("pos_transactions", []):
 			invoice = row.get("sales_invoice") or row.get("pos_invoice")
@@ -395,9 +393,26 @@ def get_payments_entries(pos_opening_shift):
 
 
 def _get_cash_mode_of_payment(pos_profile):
-	"""Get the cash mode of payment for a POS profile."""
+	"""The cash mode of a POS profile: its setting, else its first mode of the type Cash, else "Cash".
+
+	The change of a sale is netted against this mode, so it must be the mode the cash was taken with even when the
+	setting is empty and the cash mode is not named "Cash".
+	"""
 	cash_mode = frappe.get_value("POS Profile", pos_profile, "posa_cash_mode_of_payment")
-	return cash_mode or "Cash"
+	if cash_mode:
+		return cash_mode
+	modes = frappe.get_all(
+		"POS Payment Method",
+		filters={"parent": pos_profile, "parenttype": "POS Profile"},
+		pluck="mode_of_payment",
+		order_by="idx",
+	)
+	cash_modes = (
+		set(frappe.get_all("Mode of Payment", filters={"name": ["in", modes], "type": "Cash"}, pluck="name"))
+		if modes
+		else set()
+	)
+	return next((mode for mode in modes if mode in cash_modes), "Cash")
 
 
 def _aggregate_payment(payments, mode_of_payment, amount, opening_amount=0):
@@ -449,6 +464,7 @@ def _process_invoice(invoice, invoice_field, company_currency, cash_mode, paymen
 			{
 				invoice_field: invoice.name,
 				"posting_date": invoice.posting_date,
+				"posting_time": invoice.get("posting_time"),
 				"grand_total": 0,
 				"transaction_currency": invoice.get("currency") or company_currency,
 				"transaction_amount": flt(invoice.get("grand_total")),
@@ -482,6 +498,7 @@ def _process_invoice(invoice, invoice_field, company_currency, cash_mode, paymen
 		{
 			invoice_field: invoice.name,
 			"posting_date": invoice.posting_date,
+			"posting_time": invoice.get("posting_time"),
 			"grand_total": base_grand_total,
 			"transaction_currency": invoice.get("currency") or company_currency,
 			"transaction_amount": flt(invoice.get("grand_total")),
@@ -667,7 +684,14 @@ def make_closing_shift_from_opening(opening_shift):
 			{
 				k: v
 				for k, v in txn.items()
-				if k not in ("is_return", "return_against", "collected_amount", "outstanding_amount")
+				if k
+				not in (
+					"is_return",
+					"return_against",
+					"collected_amount",
+					"outstanding_amount",
+					"posting_time",
+				)
 			}
 			for txn in pos_transactions
 		],

@@ -2,6 +2,7 @@
 	<Dialog v-model="open" :options="{ title: __('Close POS Shift'), size: '4xl' }">
 		<template #body-content>
 			<div class="flex flex-col gap-3 md:gap-6">
+				<UaPrroZReport v-if="uaPrroShift" :block="uaPrroShift" />
 				<div v-if="closingDataResource.loading" class="text-center py-8 md:py-12">
 					<div
 						class="inline-block animate-spin rounded-full h-12 w-12 md:h-16 md:w-16 border-b-4 border-blue-600"
@@ -355,7 +356,7 @@
 									>
 										<span>{{ invoice.customer }}</span>
 										<span class="text-gray-500">{{
-											formatTime(invoice.posting_date)
+											formatTime(invoice.posting_time || invoice.posting_date)
 										}}</span>
 									</div>
 								</div>
@@ -461,7 +462,7 @@
 											<td
 												class="text-start px-6 py-4 whitespace-nowrap text-sm text-gray-500"
 											>
-												{{ formatTime(invoice.posting_date) }}
+												{{ formatTime(invoice.posting_time || invoice.posting_date) }}
 											</td>
 											<td class="text-start px-6 py-4 whitespace-nowrap">
 												<span
@@ -905,8 +906,8 @@
 												>
 													{{
 														payment.difference > 0
-															? __("Cash Over")
-															: __("Cash Short")
+															? __("Overage")
+															: __("Shortage")
 													}}
 												</p>
 												<p
@@ -1111,12 +1112,12 @@
 			>
 				<!-- Left side - Cancel/Close button -->
 				<Button
-					variant="subtle"
+					:variant="showSuccessReport ? 'solid' : 'subtle'"
 					@click="closeDialog"
 					:disabled="submitResource.loading"
 					class="order-2 sm:order-1"
 				>
-					{{ showSuccessReport ? __("Close") : __("Cancel") }}
+					{{ showSuccessReport ? __("Back to the cash screen") : __("Cancel") }}
 				</Button>
 
 				<div
@@ -1142,7 +1143,7 @@
 						v-if="eodPrintFailed"
 						class="text-xs md:text-sm text-amber-600 font-medium text-center sm:text-end"
 					>
-						{{ __("EOD report pending print") }}
+						{{ __("The report did not print. You can print it later.") }}
 					</div>
 
 					<!-- Submit/Close button (only shown in entry mode) -->
@@ -1159,8 +1160,15 @@
 
 					<Button
 						v-if="eodPrintFailed"
-						variant="solid"
-						theme="blue"
+						variant="subtle"
+						@click="showEodReport"
+					>
+						{{ __("Show report") }}
+					</Button>
+
+					<Button
+						v-if="eodPrintFailed"
+						variant="subtle"
 						@click="retryEodPrint"
 						:loading="retryPrintLoading"
 					>
@@ -1181,8 +1189,9 @@ import { useFormatters } from "../composables/useFormatters";
 import { useToast } from "../composables/useToast";
 import { usePOSSettingsStore } from "../stores/posSettings";
 import { usePOSShiftStore } from "../stores/posShift";
-import { printEODReport } from "../utils/printEod";
+import { eodReportUrl, printEODReport } from "../utils/printEod";
 import TranslatedHTML from "./common/TranslatedHTML.vue";
+import UaPrroZReport from "./sale/UaPrroZReport.vue";
 
 const props = defineProps({
 	modelValue: {
@@ -1220,6 +1229,8 @@ const errorMessage = ref(""); // User-friendly error message
 const eodPrintFailed = ref(null);
 const retryPrintLoading = ref(false);
 const showIdleWarning = ref(false);
+// PRRO (ua_prro): the fiscal shift closed with this one and its Z-report, shown in the done state.
+const uaPrroShift = ref(null);
 let _idleWarningTimer = null;
 
 // Watch dialog open state
@@ -1337,21 +1348,22 @@ async function submitClosing() {
 		// Submit to server
 		const result = await submitResource.submit({ closing_shift: closingData.value });
 		const closingShiftName = result?.name ?? submitResource.data?.name;
+		uaPrroShift.value = result?.ua_prro ?? null;
 		if (closingShiftName) {
 			try {
 				await printEODReport(closingShiftName);
 				eodPrintFailed.value = null;
 			} catch (err) {
 				console.warn("[eod] print failed", err);
-				showWarning(__("EOD report did not print. Use the Reprint button to retry."));
+				showWarning(__("The report did not print. You can print it later."));
 				eodPrintFailed.value = { closingShiftName };
 				showSuccessReport.value = true;
 				return;
 			}
 		}
 
-		// If hideExpectedAmount is enabled, show success report before closing
-		if (hideExpectedAmount.value) {
+		// If hideExpectedAmount is enabled, or a Z-report is to be shown, show success report before closing
+		if (hideExpectedAmount.value || uaPrroShift.value) {
 			showSuccessReport.value = true;
 			// Auto-expand invoice details in success report
 			if (invoiceCount.value > 0 && invoiceCount.value <= 10) {
@@ -1366,6 +1378,11 @@ async function submitClosing() {
 		console.error("Error submitting closing shift:", error);
 		errorMessage.value = "Failed to close shift. Please verify all amounts and try again.";
 	}
+}
+
+function showEodReport() {
+	const closingShiftName = eodPrintFailed.value?.closingShiftName;
+	if (closingShiftName) window.open(eodReportUrl(closingShiftName), "_blank");
 }
 
 async function retryEodPrint() {
@@ -1398,6 +1415,7 @@ function closeDialog() {
 	showSuccessReport.value = false; // Reset report view
 	errorMessage.value = ""; // Clear error messages
 	eodPrintFailed.value = null;
+	uaPrroShift.value = null;
 }
 
 // UI State Computed Properties
@@ -1407,12 +1425,12 @@ const isInEntryMode = computed(() => hideExpectedAmount.value && !showSuccessRep
 
 const reconciliationMessage = computed(() => {
 	if (isInEntryMode.value) {
-		return "Enter the actual counted amounts for each payment method";
+		return __("Enter the actual counted amounts for each payment method");
 	}
 	if (showSuccessReport.value && hideExpectedAmount.value) {
-		return "Shift closed successfully - Review the final reconciliation below";
+		return __("Shift closed successfully - Review the final reconciliation below");
 	}
-	return "Count your cash and enter actual amounts below";
+	return __("Count your cash and enter actual amounts below");
 });
 
 // Computed properties for real-time recalculation

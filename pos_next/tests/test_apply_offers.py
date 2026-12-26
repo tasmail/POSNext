@@ -245,7 +245,9 @@ class TestCustomerGroup(_OffersBase):
 
 class TestEndpoint(_OffersBase):
 	def test_post_only_and_frappe_checks_the_argument_types(self):
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[invoices.apply_offers], ["POST"])
+		self.assertEqual(
+			list(frappe.allowed_http_methods_for_whitelisted_func[invoices.apply_offers]), ["POST"]
+		)
 		with self.assertRaises(frappe.exceptions.FrappeTypeError):
 			frappe.call(invoices.apply_offers, invoice_data=[1, 2])
 		response = frappe.call(invoices.apply_offers, invoice_data=json.dumps(self._cart(ITEM_A)))

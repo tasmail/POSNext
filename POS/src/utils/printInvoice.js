@@ -6,6 +6,7 @@ import { getOfflineInvoiceByOfflineId } from "@/utils/offline/sync";
 import { offlineWorker } from "@/utils/offline/workerClient";
 import { printHTML as qzPrintHTML } from "@/utils/qzTray";
 import { usePOSSettingsStore } from "@/stores/posSettings";
+import { fiscalReceiptPrint, isFiscalReceiptFormat, usesUaPrro } from "@/utils/uaPrro";
 
 const log = logger.create("PrintInvoice");
 
@@ -465,7 +466,21 @@ export async function printInvoice(invoiceData, printFormat = null, letterhead =
 			);
 		}
 
-		if (!openPrintView(invoiceData.doctype, invoiceData.name, printFormat, letterhead)) {
+		// A fiscalized sale prints its fiscal receipt (ua_prro, see utils/uaPrro.js); any other invoice as before.
+		// A list row (invoice history) lacks the fiscal fields: read the invoice.
+		if (usesUaPrro() && !("ua_prro_status" in invoiceData)) {
+			invoiceData = await call("pos_next.api.invoices.get_invoice", {
+				invoice_name: invoiceData.name,
+			});
+		}
+		const fiscal = fiscalReceiptPrint(invoiceData, printFormat);
+		const opened = openPrintView(
+			fiscal?.doctype || invoiceData.doctype,
+			fiscal?.name || invoiceData.name,
+			fiscal?.format || (isFiscalReceiptFormat(printFormat) ? null : printFormat),
+			letterhead
+		);
+		if (!opened) {
 			throw new Error("Popup blocked — check your browser settings.");
 		}
 		return true;
@@ -497,8 +512,13 @@ export async function printInvoiceByName(invoiceName, printFormat = null, letter
 	}
 	// The caller already knows the print format (the loaded POS Profile): the receipt needs no
 	// invoice fetch and no profile fetch. If the browser blocks the window, fall through to the
-	// fetched document, which the fallback receipt needs.
-	if (printFormat && openPrintView("Sales Invoice", invoiceName, printFormat, letterhead)) {
+	// fetched document, which the fallback receipt needs. With ua_prro the invoice is fetched: a
+	// fiscalized sale prints its fiscal receipt (see printInvoice).
+	if (
+		printFormat &&
+		!usesUaPrro() &&
+		openPrintView("Sales Invoice", invoiceName, printFormat, letterhead)
+	) {
 		return true;
 	}
 	const invoiceDoc = await call("pos_next.api.invoices.get_invoice", {
@@ -555,6 +575,16 @@ export async function silentPrintInvoice(invoiceName, printFormat = null) {
 		);
 	}
 	const format = printFormat || DEFAULT_PRINT_FORMAT;
+
+	// A fiscalized sale prints its fiscal receipt (ua_prro, see utils/uaPrro.js).
+	if (usesUaPrro()) {
+		const invoice = await call("pos_next.api.invoices.get_invoice", { invoice_name: invoiceName });
+		const fiscal = fiscalReceiptPrint(invoice, printFormat);
+		if (fiscal) {
+			await silentPrintDoc(fiscal.doctype, fiscal.name, fiscal.format);
+			return true;
+		}
+	}
 
 	await silentPrintDoc("Sales Invoice", invoiceName, format);
 	log.info(`Silent print sent for ${invoiceName}`);

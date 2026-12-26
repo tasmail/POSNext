@@ -3,6 +3,7 @@
 
 """Regression tests for duplicate rows in Sales Invoice Packed Items (Product Bundles)."""
 
+import inspect
 from types import SimpleNamespace
 
 import frappe
@@ -105,8 +106,10 @@ class TestPackedItemsNoDuplicates(FrappeTestCase):
 
 	def setUp(self):
 		super().setUp()
+		# ERPNext 16 keys the packed rows itself (`linked_packed_item`): the replacement is for v15 only
 		self.assertTrue(
-			getattr(packed_item_module, "_pos_next_packed_item_keying_patched", False),
+			getattr(packed_item_module, "_pos_next_packed_item_keying_patched", False)
+			or "linked_packed_item" in inspect.signature(packed_item_module.add_packed_item_row).parameters,
 			msg="pos_next packed_item patch must be active (import pos_next before ERPNext saves).",
 		)
 

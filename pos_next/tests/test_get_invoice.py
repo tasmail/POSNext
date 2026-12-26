@@ -47,6 +47,6 @@ class TestGetInvoice(_UsersBase):
 				invoices.get_invoice(not_a_name)
 
 	def test_it_answers_get_and_post(self):
-		self.assertEqual(
-			frappe.allowed_http_methods_for_whitelisted_func[invoices.get_invoice], ["GET", "POST"]
-		)
+		# Frappe 16 adds QUERY to an endpoint that answers GET
+		allowed = frappe.allowed_http_methods_for_whitelisted_func[invoices.get_invoice]
+		self.assertEqual([method for method in allowed if method != "QUERY"], ["GET", "POST"])

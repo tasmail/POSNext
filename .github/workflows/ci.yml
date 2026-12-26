@@ -141,6 +141,7 @@ jobs:
           bench --site test_site run-tests --module pos_next.api.test_pos_profile
           bench --site test_site run-tests --module pos_next.tests.test_erpnext_pos_settings
           bench --site test_site run-tests --module pos_next.tests.test_change_and_coupon
+          bench --site test_site run-tests --module pos_next.tests.test_standard_permissions
           cd apps/pos_next/POS && yarn vitest run
         env:
           TYPE: server

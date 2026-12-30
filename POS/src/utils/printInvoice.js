@@ -429,7 +429,8 @@ async function resolvePrintSettings(posProfile, printFormat, letterhead) {
 
 /**
  * Open the server-rendered receipt (/printview) in a new window; false when the browser blocked it.
- * The server renders it from the invoice name alone, so no invoice data has to be loaded first.
+ * The server renders it from the invoice name alone, so no invoice data has to be loaded first, and in the
+ * language of the logged-in user.
  */
 function openPrintView(doctype, name, printFormat, letterhead) {
 	const params = new URLSearchParams({
@@ -437,7 +438,6 @@ function openPrintView(doctype, name, printFormat, letterhead) {
 		name,
 		format: printFormat || DEFAULT_PRINT_FORMAT,
 		no_letterhead: letterhead ? 0 : 1,
-		_lang: "en",
 		trigger_print: 1,
 		_t: Date.now(),
 	});

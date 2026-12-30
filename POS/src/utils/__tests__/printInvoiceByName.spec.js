@@ -38,6 +38,8 @@ describe("printInvoiceByName", () => {
 		expect(url.searchParams.get("format")).toBe("POS Next Receipt");
 		expect(url.searchParams.get("letterhead")).toBe("Main Head");
 		expect(url.searchParams.get("no_letterhead")).toBe("0");
+		// the server prints in the language of the user, `_lang` would override it
+		expect(url.searchParams.has("_lang")).toBe(false);
 	});
 
 	it("without a letterhead the receipt asks for none", async () => {
